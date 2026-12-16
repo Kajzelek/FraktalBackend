@@ -52,12 +52,19 @@ public class LessonService {
         return mapToResponse(lessonRepository.save(lesson));
     }
 
-    public List<LessonResponse> getLessonsByChapter(UUID chapterId) {
-        findChapterById(chapterId);
+    public List<LessonResponse> getLessonsByChapter(UUID chapterId, String userEmail) {
+        Chapter chapter = findChapterById(chapterId);
+        User user = userRepository.findByEmail(userEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+
+        boolean admin = user.getRole() == Role.ROLE_ADMIN;
+        boolean hasAccess = admin || enrollmentService.hasAccess(user.getId(), chapter.getCourse().getId());
 
         return lessonRepository.findByChapterIdOrderByPositionAsc(chapterId)
                 .stream()
-                .map(this::mapToResponse)
+                .map(lesson -> hasAccess || lesson.isFree()
+                        ? mapToResponse(lesson)
+                        : mapToResponseWithoutContentLinks(lesson))
                 .toList();
     }
 
@@ -141,6 +148,13 @@ public class LessonService {
                 lesson.getDurationMinutes(),
                 lesson.getChapter().getId()
         );
+    }
+
+    private LessonResponse mapToResponseWithoutContentLinks(Lesson lesson) {
+        LessonResponse response = mapToResponse(lesson);
+        response.setVideoUrl(null);
+        response.setPdfUrl(null);
+        return response;
     }
 
     private List<LessonMaterialResponse> getMaterialsForLesson(UUID lessonId) {
