@@ -435,6 +435,14 @@ Response:
 
 Frontend should redirect user to `paymentUrl`.
 
+With Stripe, `paymentUrl` is a Stripe Checkout page (BLIK, Przelewy24, cards). If the user already has a `PENDING`
+order for the course, checkout reuses it (and the still-open Stripe session) instead of returning an error.
+After payment Stripe redirects to `{FRONTEND_URL}/payment/return?orderId=...` (or `...&cancelled=true` when the
+user backs out). The return page should poll `GET /api/me/orders/{orderId}` until `accessGranted` is `true`:
+access is granted only by the webhook `POST /api/payments/stripe/webhook`, never by the redirect itself.
+
+Prices (`price`, `amount`) are exact decimal amounts in PLN with at most 2 decimal places.
+
 ### Mock Payment Success
 
 ```http
@@ -443,8 +451,8 @@ POST /api/payments/mock/{orderId}/success
 
 Marks order as `PAID` and grants course access.
 
-Available only when `app.payments.mock-enabled=true` (enabled by the `dev` profile, disabled by default).
-When disabled, all `/api/payments/mock/**` endpoints return `404`; only an admin can confirm an order
+Available only when `app.payments.provider=mock` (set by the `dev` profile). With Stripe (default)
+all `/api/payments/mock/**` endpoints return `404`; orders are confirmed by the Stripe webhook or by an admin
 (`PATCH /api/admin/orders/{orderId}/mark-paid`).
 
 Response:

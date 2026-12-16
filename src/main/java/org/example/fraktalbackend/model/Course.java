@@ -1,4 +1,6 @@
 package org.example.fraktalbackend.model;
+
+import java.math.BigDecimal;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -20,10 +22,12 @@ public class Course {
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
     private String title;
+    @Column(columnDefinition = "text")
     private String description;
     private String category;
     private String thumbnailUrl;
-    private Double price;
+    @Column(precision = 10, scale = 2)
+    private BigDecimal price;
     @Builder.Default
     private boolean published = false;
 

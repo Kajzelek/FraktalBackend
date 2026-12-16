@@ -1,5 +1,7 @@
 package org.example.fraktalbackend.dto.course;
 
+import java.math.BigDecimal;
+
 import lombok.AllArgsConstructor;
 import lombok.Data;
 
@@ -13,7 +15,7 @@ public class CourseCatalogResponse {
     private String description;
     private String category;
     private String thumbnailUrl;
-    private Double price;
+    private BigDecimal price;
     private boolean hasAccess;
     private int lessonsCount;
     private int completedLessons;

@@ -1,5 +1,7 @@
 package org.example.fraktalbackend.config;
 
+import java.math.BigDecimal;
+
 import lombok.RequiredArgsConstructor;
 import org.example.fraktalbackend.model.Chapter;
 import org.example.fraktalbackend.model.Course;
@@ -112,7 +114,7 @@ public class DevDataSeeder implements CommandLineRunner {
                             .description("Przykładowy kurs do testowania listy kursów, checkoutu i playera lekcji.")
                             .category("Matura podstawowa")
                             .thumbnailUrl("https://placehold.co/1200x675?text=Matura+podstawowa")
-                            .price(199.0)
+                            .price(new BigDecimal("199.00"))
                             .published(true)
                             .instructor(admin)
                             .createdAt(LocalDateTime.now())

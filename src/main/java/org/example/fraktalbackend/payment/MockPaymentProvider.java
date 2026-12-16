@@ -2,9 +2,14 @@ package org.example.fraktalbackend.payment;
 
 import org.example.fraktalbackend.model.Order;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
+/**
+ * Symulowana bramka do pracy lokalnej (profil dev). Kieruje na ekran płatności testowej we frontendzie.
+ */
 @Component
+@ConditionalOnProperty(name = "app.payments.provider", havingValue = "mock")
 public class MockPaymentProvider implements PaymentProvider {
     private final String frontendUrl;
 
@@ -15,7 +20,12 @@ public class MockPaymentProvider implements PaymentProvider {
     }
 
     @Override
-    public String createPaymentUrl(Order order) {
-        return frontendUrl + "/payment/mock?orderId=" + order.getId();
+    public String name() {
+        return "mock";
+    }
+
+    @Override
+    public PaymentSession startPayment(Order order) {
+        return new PaymentSession(null, frontendUrl + "/payment/mock?orderId=" + order.getId());
     }
 }

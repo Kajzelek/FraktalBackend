@@ -26,6 +26,15 @@ public class GlobalExceptionHandler {
                 .body(errors);
     }
 
+    @ExceptionHandler(org.example.fraktalbackend.payment.PaymentProviderException.class)
+    public ResponseEntity<Map<String, String>> handlePaymentProviderError(
+            org.example.fraktalbackend.payment.PaymentProviderException exception
+    ) {
+        return ResponseEntity
+                .status(HttpStatus.BAD_GATEWAY)
+                .body(Map.of("message", exception.getMessage()));
+    }
+
     @ExceptionHandler(EmailAlreadyTakenException.class)
     public ResponseEntity<Map<String, String>> handleEmailAlreadyTaken(EmailAlreadyTakenException exception){
         return ResponseEntity

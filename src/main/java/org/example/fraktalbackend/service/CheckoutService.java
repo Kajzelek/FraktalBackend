@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.example.fraktalbackend.dto.payment.PaymentInitResponse;
 import org.example.fraktalbackend.model.Order;
 import org.example.fraktalbackend.payment.PaymentProvider;
+import org.example.fraktalbackend.payment.PaymentSession;
 import org.springframework.stereotype.Service;
 
 import java.util.UUID;
@@ -15,9 +16,10 @@ public class CheckoutService {
     private final PaymentProvider paymentProvider;
 
     public PaymentInitResponse checkout(UUID courseId, String userEmail) {
-        Order order = orderService.createPendingOrder(courseId, userEmail);
-        String paymentUrl = paymentProvider.createPaymentUrl(order);
+        Order order = orderService.findOrCreatePendingOrder(courseId, userEmail);
+        PaymentSession session = paymentProvider.startPayment(order);
+        orderService.attachPaymentSession(order, paymentProvider.name(), session.sessionId());
 
-        return new PaymentInitResponse(order.getId(), paymentUrl);
+        return new PaymentInitResponse(order.getId(), session.paymentUrl());
     }
 }

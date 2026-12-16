@@ -13,10 +13,14 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Poza profilem dev (app.payments.mock-enabled=false) student nie może sam oznaczyć zamówienia
+ * Przy płatnościach Stripe (wszystko poza profilem dev) student nie może sam oznaczyć zamówienia
  * jako opłaconego. Zamówienie może potwierdzić tylko admin.
  */
-@SpringBootTest(properties = "app.payments.mock-enabled=false")
+@SpringBootTest(properties = {
+        "app.payments.provider=stripe",
+        "app.payments.stripe.secret-key=sk_test_dummy",
+        "app.payments.stripe.webhook-secret=" + StripeWebhookIntegrationTest.WEBHOOK_SECRET
+})
 class MockPaymentDisabledTest extends PaymentIntegrationTestBase {
 
     @Test

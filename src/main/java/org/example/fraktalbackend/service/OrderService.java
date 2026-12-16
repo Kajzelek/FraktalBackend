@@ -1,6 +1,7 @@
 package org.example.fraktalbackend.service;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.example.fraktalbackend.dto.order.OrderResponse;
 import org.example.fraktalbackend.exception.EnrollmentAlreadyExistsException;
 import org.example.fraktalbackend.exception.InvalidOrderStatusException;
@@ -16,11 +17,13 @@ import org.example.fraktalbackend.repository.OrderRepository;
 import org.example.fraktalbackend.repository.UserRepository;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class OrderService {
@@ -35,8 +38,90 @@ public class OrderService {
     }
 
     public Order createPendingOrder(UUID courseId, String userEmail) {
-        User user = userRepository.findByEmail(userEmail)
+        User user = findUserByEmail(userEmail);
+        Course course = findPurchasableCourse(courseId, user);
+
+        if (orderRepository.findByUserIdAndCourseIdAndStatus(user.getId(), courseId, PaymentStatus.PENDING).isPresent()) {
+            throw new OrderAlreadyExistsException("User already has a pending order for this course");
+        }
+
+        return saveNewPendingOrder(user, course);
+    }
+
+    /**
+     * Do kasy: jeśli kupujący ma już oczekujące zamówienie na ten kurs (np. wrócił ze strony płatności
+     * bez płacenia), wznawiamy je zamiast blokować ponowną próbę.
+     */
+    @Transactional
+    public Order findOrCreatePendingOrder(UUID courseId, String userEmail) {
+        User user = findUserByEmail(userEmail);
+        Course course = findPurchasableCourse(courseId, user);
+
+        return orderRepository.findByUserIdAndCourseIdAndStatus(user.getId(), courseId, PaymentStatus.PENDING)
+                .orElseGet(() -> saveNewPendingOrder(user, course));
+    }
+
+    public Order attachPaymentSession(Order order, String provider, String sessionId) {
+        order.setPaymentProvider(provider);
+        order.setProviderSessionId(sessionId);
+        return orderRepository.save(order);
+    }
+
+    /**
+     * Dostawca potwierdził, że pieniądze wpłynęły. Nadajemy dostęp nawet jeśli zamówienie zdążyło
+     * zostać anulowane, bo kupujący zapłacił. Wywołanie wielokrotne (Stripe ponawia webhooki) nic nie psuje.
+     */
+    @Transactional
+    public void confirmProviderPayment(UUID orderId, String sessionId, String paymentId) {
+        Order order = orderRepository.findById(orderId).orElse(null);
+        if (order == null) {
+            log.warn("Płatność {} dla nieznanego zamówienia {}", sessionId, orderId);
+            return;
+        }
+
+        if (order.getStatus() != PaymentStatus.PAID) {
+            if (order.getStatus() != PaymentStatus.PENDING) {
+                log.warn("Zamówienie {} miało status {}, ale płatność {} wpłynęła; oznaczam jako opłacone",
+                        orderId, order.getStatus(), sessionId);
+            }
+            order.setStatus(PaymentStatus.PAID);
+            order.setPaidAt(LocalDateTime.now());
+        }
+        order.setProviderSessionId(sessionId);
+        if (paymentId != null) {
+            order.setProviderPaymentId(paymentId);
+        }
+        orderRepository.save(order);
+        grantAccessIfMissing(order);
+    }
+
+    @Transactional
+    public void failProviderPayment(UUID orderId, String sessionId) {
+        updatePendingProviderOrder(orderId, sessionId, PaymentStatus.FAILED);
+    }
+
+    @Transactional
+    public void expireProviderPayment(UUID orderId, String sessionId) {
+        updatePendingProviderOrder(orderId, sessionId, PaymentStatus.CANCELLED);
+    }
+
+    private void updatePendingProviderOrder(UUID orderId, String sessionId, PaymentStatus newStatus) {
+        orderRepository.findById(orderId)
+                .filter(order -> order.getStatus() == PaymentStatus.PENDING)
+                // Stara, porzucona sesja nie może anulować zamówienia, dla którego trwa już nowa próba płatności.
+                .filter(order -> sessionId.equals(order.getProviderSessionId()))
+                .ifPresent(order -> {
+                    order.setStatus(newStatus);
+                    orderRepository.save(order);
+                });
+    }
+
+    private User findUserByEmail(String userEmail) {
+        return userRepository.findByEmail(userEmail)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+    }
+
+    private Course findPurchasableCourse(UUID courseId, User user) {
         Course course = courseRepository.findById(courseId)
                 .orElseThrow(() -> new ResourceNotFoundException("Course not found"));
 
@@ -48,10 +133,18 @@ public class OrderService {
             throw new OrderAlreadyExistsException("User already has access to this course");
         }
 
-        if (orderRepository.findByUserIdAndCourseIdAndStatus(user.getId(), courseId, PaymentStatus.PENDING).isPresent()) {
-            throw new OrderAlreadyExistsException("User already has a pending order for this course");
-        }
+        return course;
+    }
 
+    private void grantAccessIfMissing(Order order) {
+        try {
+            enrollmentService.grantAccess(order.getUser().getId(), order.getCourse().getId());
+        } catch (EnrollmentAlreadyExistsException ignored) {
+            // Dostęp już istnieje (np. ponowiony webhook albo ręczne nadanie przez admina).
+        }
+    }
+
+    private Order saveNewPendingOrder(User user, Course course) {
         Order order = Order.builder()
                 .user(user)
                 .course(course)

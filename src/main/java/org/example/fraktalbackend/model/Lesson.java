@@ -20,6 +20,7 @@ public class Lesson {
     private UUID id;
 
     private String title;
+    @Column(columnDefinition = "text")
     private String description;
     private Integer position;
     private String videoUrl; //S3 link
