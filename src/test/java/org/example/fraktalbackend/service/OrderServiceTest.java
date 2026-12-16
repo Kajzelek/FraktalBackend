@@ -76,12 +76,33 @@ class OrderServiceTest {
         Order savedOrder = orderCaptor.getValue();
         assertThat(savedOrder.getUser()).isEqualTo(user);
         assertThat(savedOrder.getCourse()).isEqualTo(course);
-        assertThat(savedOrder.getAmount()).isEqualTo(199.0);
+        assertThat(savedOrder.getAmount()).isEqualByComparingTo("199.00");
         assertThat(savedOrder.getStatus()).isEqualTo(PaymentStatus.PENDING);
         assertThat(savedOrder.getCreatedAt()).isNotNull();
         assertThat(response.getStatus()).isEqualTo(PaymentStatus.PENDING);
-        assertThat(response.getAmount()).isEqualTo(199.0);
+        assertThat(response.getAmount()).isEqualByComparingTo("199.00");
         assertThat(response.getCourseTitle()).isEqualTo("Matura podstawowa");
+    }
+
+    @Test
+    void checkoutReusesExistingPendingOrder() {
+        UUID userId = UUID.randomUUID();
+        UUID courseId = UUID.randomUUID();
+        User user = createUser(userId);
+        Course course = createCourse(courseId, true);
+        Order pending = Order.builder().id(UUID.randomUUID()).user(user).course(course)
+                .status(PaymentStatus.PENDING).build();
+
+        when(userRepository.findByEmail("student@test.pl")).thenReturn(Optional.of(user));
+        when(courseRepository.findById(courseId)).thenReturn(Optional.of(course));
+        when(enrollmentService.hasAccess(userId, courseId)).thenReturn(false);
+        when(orderRepository.findByUserIdAndCourseIdAndStatus(userId, courseId, PaymentStatus.PENDING))
+                .thenReturn(Optional.of(pending));
+
+        Order result = orderService.findOrCreatePendingOrder(courseId, "student@test.pl");
+
+        assertThat(result).isSameAs(pending);
+        verify(orderRepository, never()).save(any(Order.class));
     }
 
     @Test
@@ -157,7 +178,7 @@ class OrderServiceTest {
         return Course.builder()
                 .id(courseId)
                 .title("Matura podstawowa")
-                .price(199.0)
+                .price(new java.math.BigDecimal("199.00"))
                 .published(published)
                 .build();
     }

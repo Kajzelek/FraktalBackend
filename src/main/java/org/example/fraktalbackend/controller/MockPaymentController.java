@@ -15,14 +15,13 @@ import java.util.UUID;
 
 /**
  * Symulacja bramki płatności do pracy lokalnej. Te endpointy pozwalają właścicielowi zamówienia
- * samemu oznaczyć je jako opłacone, więc są rejestrowane tylko gdy app.payments.mock-enabled=true
- * (domyślnie włączone w profilu dev, wyłączone wszędzie indziej). Na produkcji zamówienie może
- * oznaczyć jako opłacone tylko admin (PATCH /api/admin/orders/{orderId}/mark-paid) albo, w przyszłości,
- * webhook prawdziwego dostawcy płatności.
+ * samemu oznaczyć je jako opłacone, więc są rejestrowane tylko gdy app.payments.provider=mock
+ * (domyślnie w profilu dev; wszędzie indziej działa Stripe). Na produkcji zamówienie może
+ * oznaczyć jako opłacone tylko admin (PATCH /api/admin/orders/{orderId}/mark-paid) albo webhook Stripe.
  */
 @RestController
 @RequestMapping("/api/payments/mock")
-@ConditionalOnProperty(name = "app.payments.mock-enabled", havingValue = "true")
+@ConditionalOnProperty(name = "app.payments.provider", havingValue = "mock")
 @RequiredArgsConstructor
 public class MockPaymentController {
     private final OrderService orderService;

@@ -1,5 +1,7 @@
 package org.example.fraktalbackend.dto.order;
 
+import java.math.BigDecimal;
+
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import org.example.fraktalbackend.model.PaymentStatus;
@@ -14,7 +16,7 @@ public class OrderResponse {
     private UUID userId;
     private UUID courseId;
     private String courseTitle;
-    private Double amount;
+    private BigDecimal amount;
     private PaymentStatus status;
     private LocalDateTime createdAt;
     private LocalDateTime paidAt;

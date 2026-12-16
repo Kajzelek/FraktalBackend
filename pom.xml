@@ -90,6 +90,23 @@
 			<artifactId>ses</artifactId>
 		</dependency>-->
 
+		<!-- 🗄️ Migracje bazy danych -->
+		<dependency>
+			<groupId>org.flywaydb</groupId>
+			<artifactId>flyway-core</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.flywaydb</groupId>
+			<artifactId>flyway-database-postgresql</artifactId>
+		</dependency>
+
+		<!-- 💳 Płatności (Stripe Checkout: BLIK, Przelewy24, karty) -->
+		<dependency>
+			<groupId>com.stripe</groupId>
+			<artifactId>stripe-java</artifactId>
+			<version>34.2.0</version>
+		</dependency>
+
 		<!-- 🧠 Walidacja danych (np. @NotNull, @Email) -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
@@ -120,6 +137,14 @@
 		<dependency>
 			<groupId>com.h2database</groupId>
 			<artifactId>h2</artifactId>
+			<scope>test</scope>
+		</dependency>
+
+		<!-- Prawdziwy PostgreSQL w testach migracji (bez Dockera) -->
+		<dependency>
+			<groupId>io.zonky.test</groupId>
+			<artifactId>embedded-postgres</artifactId>
+			<version>2.2.3</version>
 			<scope>test</scope>
 		</dependency>
 

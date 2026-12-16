@@ -12,9 +12,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * W trybie deweloperskim (app.payments.mock-enabled=true) symulowana płatność dalej działa.
+ * W trybie deweloperskim (app.payments.provider=mock) symulowana płatność dalej działa.
  */
-@SpringBootTest(properties = "app.payments.mock-enabled=true")
+@SpringBootTest(properties = "app.payments.provider=mock")
 class MockPaymentEnabledTest extends PaymentIntegrationTestBase {
 
     @Test

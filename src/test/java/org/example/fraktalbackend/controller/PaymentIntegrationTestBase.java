@@ -57,7 +57,7 @@ abstract class PaymentIntegrationTestBase {
     protected Order createPendingOrder(User student) {
         Course course = courseRepository.save(Course.builder()
                 .title("Kurs " + UUID.randomUUID())
-                .price(199.0)
+                .price(new java.math.BigDecimal("199.00"))
                 .published(true)
                 .instructor(createUser(Role.ROLE_ADMIN))
                 .createdAt(LocalDateTime.now())
@@ -65,7 +65,7 @@ abstract class PaymentIntegrationTestBase {
         return orderRepository.save(Order.builder()
                 .user(student)
                 .course(course)
-                .amount(199.0)
+                .amount(new java.math.BigDecimal("199.00"))
                 .status(PaymentStatus.PENDING)
                 .createdAt(LocalDateTime.now())
                 .build());

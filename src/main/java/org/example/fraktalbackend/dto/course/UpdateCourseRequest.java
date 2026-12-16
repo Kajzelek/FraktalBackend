@@ -1,5 +1,9 @@
 package org.example.fraktalbackend.dto.course;
 
+import jakarta.validation.constraints.Digits;
+
+import java.math.BigDecimal;
+
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PositiveOrZero;
@@ -20,5 +24,6 @@ public class UpdateCourseRequest {
 
     @NotNull(message = "Price is required")
     @PositiveOrZero(message = "Price cannot be negative")
-    private Double price;
+    @Digits(integer = 8, fraction = 2, message = "Price must have at most 2 decimal places")
+    private BigDecimal price;
 }
