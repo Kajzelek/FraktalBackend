@@ -29,8 +29,11 @@ public class LessonController {
     private final LessonService lessonService;
 
     @GetMapping("/chapters/{chapterId}/lessons")
-    public ResponseEntity<List<LessonResponse>> getLessonsByChapter(@PathVariable UUID chapterId) {
-        return ResponseEntity.ok(lessonService.getLessonsByChapter(chapterId));
+    public ResponseEntity<List<LessonResponse>> getLessonsByChapter(
+            @PathVariable UUID chapterId,
+            Authentication authentication
+    ) {
+        return ResponseEntity.ok(lessonService.getLessonsByChapter(chapterId, authentication.getName()));
     }
 
     @GetMapping("/lessons/{lessonId}/play")

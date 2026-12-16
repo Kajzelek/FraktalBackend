@@ -443,6 +443,10 @@ POST /api/payments/mock/{orderId}/success
 
 Marks order as `PAID` and grants course access.
 
+Available only when `app.payments.mock-enabled=true` (enabled by the `dev` profile, disabled by default).
+When disabled, all `/api/payments/mock/**` endpoints return `404`; only an admin can confirm an order
+(`PATCH /api/admin/orders/{orderId}/mark-paid`).
+
 Response:
 
 ```json
@@ -561,6 +565,9 @@ POST /api/admin/chapters/{chapterId}/lessons
 PUT /api/admin/lessons/{lessonId}
 DELETE /api/admin/lessons/{lessonId}
 ```
+
+For a user without access to the course (not an admin, no enrollment), `videoUrl` and `pdfUrl` are `null`
+for lessons that are not free. Free preview lessons always include their links.
 
 Create/update lesson request:
 
