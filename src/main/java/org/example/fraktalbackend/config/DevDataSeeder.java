@@ -1,7 +1,5 @@
 package org.example.fraktalbackend.config;
 
-import java.math.BigDecimal;
-
 import lombok.RequiredArgsConstructor;
 import org.example.fraktalbackend.model.Chapter;
 import org.example.fraktalbackend.model.Course;
@@ -34,7 +32,7 @@ public class DevDataSeeder implements CommandLineRunner {
     private static final String STUDENT_EMAIL = "student@fraktal.pl";
     private static final String STUDENT_EMAIL2 = "student@fraktal2.pl";
     private static final String STUDENT_EMAIL3 = "student@fraktal3.pl";
-    private static final String COURSE_TITLE = "Matura podstawowa - kurs testowy";
+    private static final String BASIC_COURSE_TITLE = "Matura podstawowa";
 
     private final UserRepository userRepository;
     private final CourseRepository courseRepository;
@@ -81,8 +79,13 @@ public class DevDataSeeder implements CommandLineRunner {
                 Role.ROLE_STUDENT
         );
 
-        Course course = createCourseIfMissing(admin);
-        grantAccessIfMissing(student, course);
+        for (DevSampleCourses.CourseSeed seed : DevSampleCourses.all()) {
+            Course course = createCourseIfMissing(seed, admin);
+            // Testowy student ma kupiony kurs podstawowy; rozszerzony zostaje do przetestowania zakupu.
+            if (BASIC_COURSE_TITLE.equals(seed.title())) {
+                grantAccessIfMissing(student, course);
+            }
+        }
     }
 
     private User createUserIfMissing(
@@ -106,132 +109,60 @@ public class DevDataSeeder implements CommandLineRunner {
                         .build()));
     }
 
-    private Course createCourseIfMissing(User admin) {
-        return courseRepository.findByTitle(COURSE_TITLE)
+    /**
+     * Kursy z {@link DevSampleCourses}. Kurs o danym tytule tworzymy tylko wtedy, gdy go jeszcze nie ma,
+     * więc istniejąca baza (i zmiany zrobione w panelu admina) zostaje nietknięta.
+     */
+    private Course createCourseIfMissing(DevSampleCourses.CourseSeed seed, User admin) {
+        return courseRepository.findByTitle(seed.title())
                 .orElseGet(() -> {
                     Course course = courseRepository.save(Course.builder()
-                            .title(COURSE_TITLE)
-                            .description("Przykładowy kurs do testowania listy kursów, checkoutu i playera lekcji.")
-                            .category("Matura podstawowa")
-                            .thumbnailUrl("https://placehold.co/1200x675?text=Matura+podstawowa")
-                            .price(new BigDecimal("199.00"))
+                            .title(seed.title())
+                            .description(seed.description())
+                            .category(seed.category())
+                            .price(seed.price())
                             .published(true)
                             .instructor(admin)
                             .createdAt(LocalDateTime.now())
                             .build());
 
-                    createCourseStructure(course);
+                    createCourseStructure(course, seed);
                     return course;
                 });
     }
 
-    private void createCourseStructure(Course course) {
-        Chapter functions = chapterRepository.save(Chapter.builder()
-                .course(course)
-                .title("Funkcje")
-                .position(0)
-                .build());
-        Chapter equations = chapterRepository.save(Chapter.builder()
-                .course(course)
-                .title("Równania i nierówności")
-                .position(1)
-                .build());
+    private void createCourseStructure(Course course, DevSampleCourses.CourseSeed seed) {
+        for (int chapterIndex = 0; chapterIndex < seed.chapters().size(); chapterIndex++) {
+            DevSampleCourses.ChapterSeed chapterSeed = seed.chapters().get(chapterIndex);
+            Chapter chapter = chapterRepository.save(Chapter.builder()
+                    .course(course)
+                    .title(chapterSeed.title())
+                    .position(chapterIndex)
+                    .build());
 
-        Lesson intro = createLesson(
-                functions,
-                "Wprowadzenie do funkcji",
-                "Czym jest funkcja i jak czytać jej wykres.",
-                0,
-                true,
-                18,
-                "https://example.com/videos/wprowadzenie-do-funkcji.mp4",
-                "https://example.com/pdf/funkcje-wprowadzenie.pdf"
-        );
-        Lesson linear = createLesson(
-                functions,
-                "Funkcja liniowa",
-                "Najważniejsze własności funkcji liniowej i przykłady maturalne.",
-                1,
-                false,
-                32,
-                "https://example.com/videos/funkcja-liniowa.mp4",
-                "https://example.com/pdf/funkcja-liniowa.pdf"
-        );
-        Lesson quadratic = createLesson(
-                functions,
-                "Funkcja kwadratowa",
-                "Postacie funkcji kwadratowej, miejsca zerowe i wierzchołek paraboli.",
-                2,
-                false,
-                41,
-                "https://example.com/videos/funkcja-kwadratowa.mp4",
-                "https://example.com/pdf/funkcja-kwadratowa.pdf"
-        );
-        Lesson equationsIntro = createLesson(
-                equations,
-                "Równania liniowe",
-                "Rozwiązywanie równań liniowych krok po kroku.",
-                0,
-                false,
-                26,
-                "https://example.com/videos/rownania-liniowe.mp4",
-                "https://example.com/pdf/rownania-liniowe.pdf"
-        );
+            for (int lessonIndex = 0; lessonIndex < chapterSeed.lessons().size(); lessonIndex++) {
+                DevSampleCourses.LessonSeed lessonSeed = chapterSeed.lessons().get(lessonIndex);
+                Lesson lesson = lessonRepository.save(Lesson.builder()
+                        .chapter(chapter)
+                        .title(lessonSeed.title())
+                        .description(lessonSeed.description())
+                        .position(lessonIndex)
+                        .isFree(lessonSeed.free())
+                        .durationMinutes(lessonSeed.durationMinutes())
+                        .build());
 
-        createMaterials(intro);
-        createMaterials(linear);
-        createMaterials(quadratic);
-        createMaterials(equationsIntro);
-    }
-
-    private Lesson createLesson(
-            Chapter chapter,
-            String title,
-            String description,
-            int position,
-            boolean free,
-            int durationMinutes,
-            String videoUrl,
-            String pdfUrl
-    ) {
-        return lessonRepository.save(Lesson.builder()
-                .chapter(chapter)
-                .title(title)
-                .description(description)
-                .position(position)
-                .isFree(free)
-                .durationMinutes(durationMinutes)
-                .videoUrl(videoUrl)
-                .pdfUrl(pdfUrl)
-                .build());
-    }
-
-    private void createMaterials(Lesson lesson) {
-        lessonMaterialRepository.save(LessonMaterial.builder()
-                .lesson(lesson)
-                .title("Wideo lekcji")
-                .type(LessonMaterialType.VIDEO)
-                .url(lesson.getVideoUrl())
-                .provider(LessonMaterialProvider.EXTERNAL_URL)
-                .durationSeconds(lesson.getDurationMinutes() == null ? null : lesson.getDurationMinutes() * 60)
-                .thumbnailUrl(lesson.getChapter().getCourse().getThumbnailUrl())
-                .status(LessonMaterialStatus.READY)
-                .position(0)
-                .build());
-        lessonMaterialRepository.save(LessonMaterial.builder()
-                .lesson(lesson)
-                .title("Notatka PDF")
-                .type(LessonMaterialType.PDF)
-                .url(lesson.getPdfUrl())
-                .position(1)
-                .build());
-        lessonMaterialRepository.save(LessonMaterial.builder()
-                .lesson(lesson)
-                .title("Dodatkowe przykłady")
-                .type(LessonMaterialType.LINK)
-                .url("https://example.com/materialy/" + lesson.getId())
-                .position(2)
-                .build());
+                lessonMaterialRepository.save(LessonMaterial.builder()
+                        .lesson(lesson)
+                        .title("Wideo lekcji")
+                        .type(LessonMaterialType.VIDEO)
+                        .url(DevSampleCourses.SAMPLE_VIDEO_URL)
+                        .provider(LessonMaterialProvider.EXTERNAL_URL)
+                        .durationSeconds(lessonSeed.durationMinutes() * 60)
+                        .status(LessonMaterialStatus.READY)
+                        .position(0)
+                        .build());
+            }
+        }
     }
 
     private void grantAccessIfMissing(User student, Course course) {
