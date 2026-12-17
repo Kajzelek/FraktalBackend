@@ -130,6 +130,37 @@ GET /api/courses
 
 Older/basic list endpoint. Prefer `/api/courses/catalog` for frontend cards.
 
+### Public Catalog (no login)
+
+Available without a token. Only published courses. Never contains video or PDF links.
+
+```http
+GET /api/public/courses
+GET /api/public/courses/{courseId}
+```
+
+`GET /api/public/courses` returns a list of course summaries:
+
+```json
+[
+  {
+    "id": "uuid",
+    "title": "Matura podstawowa",
+    "description": "...",
+    "category": "Matura",
+    "thumbnailUrl": "https://...",
+    "price": 299.00,
+    "chaptersCount": 8,
+    "lessonsCount": 40,
+    "totalDurationMinutes": 620,
+    "freeLessonsCount": 2,
+    "firstFreeLessonId": "uuid or null"
+  }
+]
+```
+
+`GET /api/public/courses/{courseId}` returns `{ "course": <summary>, "chapters": [{ "id", "title", "position", "lessons": [{ "id", "title", "description", "position", "free", "durationMinutes" }] }] }`. An unpublished or missing course returns `404`.
+
 ## 3. Course Detail
 
 ### Course Details
@@ -550,7 +581,7 @@ Create/update course request:
 ### Chapters
 
 ```http
-GET /api/courses/{courseId}/chapters
+GET /api/courses/{courseId}/chapters   (404 for non-admins when the course is unpublished)
 POST /api/admin/courses/{courseId}/chapters
 PUT /api/admin/chapters/{chapterId}
 DELETE /api/admin/chapters/{chapterId}
@@ -568,7 +599,7 @@ Create/update chapter request:
 ### Lessons
 
 ```http
-GET /api/chapters/{chapterId}/lessons
+GET /api/chapters/{chapterId}/lessons   (404 for non-admins when the course is unpublished)
 POST /api/admin/chapters/{chapterId}/lessons
 PUT /api/admin/lessons/{lessonId}
 DELETE /api/admin/lessons/{lessonId}

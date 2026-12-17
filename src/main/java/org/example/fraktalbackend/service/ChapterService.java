@@ -7,8 +7,11 @@ import org.example.fraktalbackend.dto.chapter.UpdateChapterRequest;
 import org.example.fraktalbackend.exception.ResourceNotFoundException;
 import org.example.fraktalbackend.model.Chapter;
 import org.example.fraktalbackend.model.Course;
+import org.example.fraktalbackend.model.Role;
+import org.example.fraktalbackend.model.User;
 import org.example.fraktalbackend.repository.ChapterRepository;
 import org.example.fraktalbackend.repository.CourseRepository;
+import org.example.fraktalbackend.repository.UserRepository;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -19,6 +22,7 @@ import java.util.UUID;
 public class ChapterService {
     private final ChapterRepository chapterRepository;
     private final CourseRepository courseRepository;
+    private final UserRepository userRepository;
 
     public ChapterResponse createChapter(UUID courseId, CreateChapterRequest request) {
         Course course = findCourseById(courseId);
@@ -32,8 +36,9 @@ public class ChapterService {
         return mapToResponse(chapterRepository.save(chapter));
     }
 
-    public List<ChapterResponse> getChaptersByCourse(UUID courseId) {
-        findCourseById(courseId);
+    public List<ChapterResponse> getChaptersByCourse(UUID courseId, String userEmail) {
+        Course course = findCourseById(courseId);
+        ensureCourseVisible(course, userEmail);
 
         return chapterRepository.findByCourseIdOrderByPositionAsc(courseId)
                 .stream()
@@ -72,5 +77,21 @@ public class ChapterService {
                 chapter.getPosition(),
                 chapter.getCourse().getId()
         );
+    }
+
+    /**
+     * Nieopublikowany kurs widzi tylko admin. Pozostałym odpowiadamy 404, żeby nie zdradzać, że kurs istnieje.
+     */
+    private void ensureCourseVisible(Course course, String userEmail) {
+        if (course.isPublished()) {
+            return;
+        }
+
+        User user = userRepository.findByEmail(userEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+
+        if (user.getRole() != Role.ROLE_ADMIN) {
+            throw new ResourceNotFoundException("Course not found");
+        }
     }
 }
