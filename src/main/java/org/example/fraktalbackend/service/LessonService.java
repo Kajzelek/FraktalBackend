@@ -10,6 +10,7 @@ import org.example.fraktalbackend.exception.ResourceNotFoundException;
 import org.example.fraktalbackend.model.Chapter;
 import org.example.fraktalbackend.model.Lesson;
 import org.example.fraktalbackend.model.LessonMaterial;
+import org.example.fraktalbackend.model.LessonMaterialProvider;
 import org.example.fraktalbackend.model.LessonMaterialType;
 import org.example.fraktalbackend.model.LessonProgress;
 import org.example.fraktalbackend.model.Role;
@@ -34,6 +35,7 @@ public class LessonService {
     private final LessonProgressRepository lessonProgressRepository;
     private final UserRepository userRepository;
     private final EnrollmentService enrollmentService;
+    private final LessonMaterialService lessonMaterialService;
 
     public LessonResponse createLesson(UUID chapterId, CreateLessonRequest request) {
         Chapter chapter = findChapterById(chapterId);
@@ -49,7 +51,9 @@ public class LessonService {
                 .chapter(chapter)
                 .build();
 
-        return mapToResponse(lessonRepository.save(lesson));
+        Lesson saved = lessonRepository.save(lesson);
+        applyVideoChoice(saved, request.getVideoProvider(), request.getVideoAssetId());
+        return mapToResponse(saved);
     }
 
     public List<LessonResponse> getLessonsByChapter(UUID chapterId, String userEmail) {
@@ -83,7 +87,9 @@ public class LessonService {
         lesson.setFree(request.getFree());
         lesson.setDurationMinutes(request.getDurationMinutes());
 
-        return mapToResponse(lessonRepository.save(lesson));
+        Lesson saved = lessonRepository.save(lesson);
+        applyVideoChoice(saved, request.getVideoProvider(), request.getVideoAssetId());
+        return mapToResponse(saved);
     }
 
     public void deleteLesson(UUID lessonId) {
@@ -105,7 +111,7 @@ public class LessonService {
         }
 
         LessonNavigation navigation = getLessonNavigation(courseId, lesson.getId());
-        List<LessonMaterialResponse> materials = getMaterialsForLesson(lesson.getId());
+        List<LessonMaterialResponse> materials = lessonMaterialService.getPlayableMaterials(lesson.getId());
         LessonProgress progress = lessonProgressRepository.findByUserIdAndLessonId(user.getId(), lesson.getId())
                 .orElse(null);
         boolean completed = progress != null && progress.isCompleted();
@@ -140,7 +146,18 @@ public class LessonService {
                 .orElseThrow(() -> new ResourceNotFoundException("Lesson not found"));
     }
 
+    private void applyVideoChoice(Lesson lesson, LessonMaterialProvider provider, String videoAssetId) {
+        if (provider == LessonMaterialProvider.CLOUDFLARE_STREAM) {
+            // Film z Cloudflare odtwarzamy przez podpisany link, więc zwykły link w lekcji nie jest potrzebny.
+            lesson.setVideoUrl(null);
+        }
+        lessonMaterialService.applyLessonVideoChoice(lesson, provider, videoAssetId);
+    }
+
     private LessonResponse mapToResponse(Lesson lesson) {
+        LessonMaterial video = lessonMaterialRepository
+                .findFirstByLessonIdAndTypeOrderByPositionAsc(lesson.getId(), LessonMaterialType.VIDEO)
+                .orElse(null);
         return new LessonResponse(
                 lesson.getId(),
                 lesson.getTitle(),
@@ -150,7 +167,10 @@ public class LessonService {
                 lesson.getPdfUrl(),
                 lesson.isFree(),
                 lesson.getDurationMinutes(),
-                lesson.getChapter().getId()
+                lesson.getChapter().getId(),
+                video != null ? video.getProvider() : (lesson.getVideoUrl() != null ? LessonMaterialProvider.EXTERNAL_URL : null),
+                video != null ? video.getProviderAssetId() : null,
+                video != null ? video.getStatus() : null
         );
     }
 
@@ -158,30 +178,8 @@ public class LessonService {
         LessonResponse response = mapToResponse(lesson);
         response.setVideoUrl(null);
         response.setPdfUrl(null);
+        response.setVideoAssetId(null);
         return response;
-    }
-
-    private List<LessonMaterialResponse> getMaterialsForLesson(UUID lessonId) {
-        return lessonMaterialRepository.findByLessonIdOrderByPositionAsc(lessonId)
-                .stream()
-                .map(this::mapMaterialToResponse)
-                .toList();
-    }
-
-    private LessonMaterialResponse mapMaterialToResponse(LessonMaterial material) {
-        return new LessonMaterialResponse(
-                material.getId(),
-                material.getLesson().getId(),
-                material.getTitle(),
-                material.getType(),
-                material.getUrl(),
-                material.getProvider(),
-                material.getProviderAssetId(),
-                material.getDurationSeconds(),
-                material.getThumbnailUrl(),
-                material.getStatus(),
-                material.getPosition()
-        );
     }
 
     private LessonMaterialResponse findPrimaryMaterial(List<LessonMaterialResponse> materials, LessonMaterialType type) {

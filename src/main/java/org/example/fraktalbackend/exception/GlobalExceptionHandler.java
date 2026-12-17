@@ -35,6 +35,15 @@ public class GlobalExceptionHandler {
                 .body(Map.of("message", exception.getMessage()));
     }
 
+    @ExceptionHandler(org.example.fraktalbackend.video.CloudflareStreamException.class)
+    public ResponseEntity<Map<String, String>> handleCloudflareStreamError(
+            org.example.fraktalbackend.video.CloudflareStreamException exception
+    ) {
+        return ResponseEntity
+                .status(HttpStatus.BAD_GATEWAY)
+                .body(Map.of("message", exception.getMessage()));
+    }
+
     @ExceptionHandler(EmailAlreadyTakenException.class)
     public ResponseEntity<Map<String, String>> handleEmailAlreadyTaken(EmailAlreadyTakenException exception){
         return ResponseEntity

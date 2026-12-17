@@ -42,6 +42,12 @@ class LessonServiceTest {
     @Mock
     private EnrollmentService enrollmentService;
 
+    @Mock
+    private org.example.fraktalbackend.repository.LessonMaterialRepository lessonMaterialRepository;
+
+    @Mock
+    private LessonMaterialService lessonMaterialService;
+
     @InjectMocks
     private LessonService lessonService;
 
