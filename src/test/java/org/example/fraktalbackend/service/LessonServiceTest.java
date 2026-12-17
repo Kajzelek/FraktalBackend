@@ -53,7 +53,7 @@ class LessonServiceTest {
     @BeforeEach
     void setUp() {
         courseId = UUID.randomUUID();
-        Course course = Course.builder().id(courseId).title("Matura podstawowa").build();
+        Course course = Course.builder().id(courseId).title("Matura podstawowa").published(true).build();
         chapter = Chapter.builder().id(UUID.randomUUID()).title("Funkcje").position(0).course(course).build();
         freeLesson = lesson("Wprowadzenie", 0, true);
         paidLesson = lesson("Funkcja liniowa", 1, false);

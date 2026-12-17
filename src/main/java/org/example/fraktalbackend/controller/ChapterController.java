@@ -8,6 +8,7 @@ import org.example.fraktalbackend.dto.chapter.UpdateChapterRequest;
 import org.example.fraktalbackend.service.ChapterService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -27,8 +28,11 @@ public class ChapterController {
     private final ChapterService chapterService;
 
     @GetMapping("/courses/{courseId}/chapters")
-    public ResponseEntity<List<ChapterResponse>> getChaptersByCourse(@PathVariable UUID courseId) {
-        return ResponseEntity.ok(chapterService.getChaptersByCourse(courseId));
+    public ResponseEntity<List<ChapterResponse>> getChaptersByCourse(
+            @PathVariable UUID courseId,
+            Authentication authentication
+    ) {
+        return ResponseEntity.ok(chapterService.getChaptersByCourse(courseId, authentication.getName()));
     }
 
     @PostMapping("/admin/courses/{courseId}/chapters")

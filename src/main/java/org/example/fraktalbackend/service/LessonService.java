@@ -58,6 +58,10 @@ public class LessonService {
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
 
         boolean admin = user.getRole() == Role.ROLE_ADMIN;
+        if (!chapter.getCourse().isPublished() && !admin) {
+            throw new ResourceNotFoundException("Chapter not found");
+        }
+
         boolean hasAccess = admin || enrollmentService.hasAccess(user.getId(), chapter.getCourse().getId());
 
         return lessonRepository.findByChapterIdOrderByPositionAsc(chapterId)
