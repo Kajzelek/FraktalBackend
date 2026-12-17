@@ -18,6 +18,8 @@ import org.example.fraktalbackend.model.User;
 import org.example.fraktalbackend.repository.LessonMaterialRepository;
 import org.example.fraktalbackend.repository.LessonRepository;
 import org.example.fraktalbackend.repository.UserRepository;
+import org.example.fraktalbackend.video.CloudflareStreamService;
+import org.example.fraktalbackend.video.CloudflareVideoInfo;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
@@ -32,35 +34,63 @@ public class LessonMaterialService {
     private final LessonRepository lessonRepository;
     private final UserRepository userRepository;
     private final EnrollmentService enrollmentService;
+    private final CloudflareStreamService cloudflareStreamService;
 
     public List<LessonMaterialResponse> getLessonMaterials(UUID lessonId, String userEmail) {
         Lesson lesson = findLessonById(lessonId);
         ensureUserCanAccessLesson(lesson, userEmail);
 
+        return getPlayableMaterials(lessonId);
+    }
+
+    /**
+     * Materiały lekcji gotowe do wyświetlenia uczniowi: filmy z Cloudflare dostają podpisany, krótko ważny
+     * adres odtwarzacza. Wywoływać tylko po sprawdzeniu, że użytkownik ma dostęp do lekcji.
+     */
+    public List<LessonMaterialResponse> getPlayableMaterials(UUID lessonId) {
         return lessonMaterialRepository.findByLessonIdOrderByPositionAsc(lessonId)
                 .stream()
-                .map(this::toResponse)
+                .map(this::refreshCloudflareStatusIfPending)
+                .map(this::toPlayableResponse)
                 .toList();
+    }
+
+    /**
+     * Ustawia wideo lekcji z formularza lekcji. {@code null} = bez zmian (starsze wywołania API),
+     * EXTERNAL_URL = wideo z pola videoUrl lekcji (usuwa podpięte wideo z Cloudflare),
+     * CLOUDFLARE_STREAM = podpina film o podanym ID.
+     */
+    public void applyLessonVideoChoice(Lesson lesson, LessonMaterialProvider provider, String videoAssetId) {
+        if (provider == null) {
+            return;
+        }
+
+        if (provider == LessonMaterialProvider.CLOUDFLARE_STREAM) {
+            SetLessonVideoRequest request = new SetLessonVideoRequest();
+            request.setProvider(LessonMaterialProvider.CLOUDFLARE_STREAM);
+            request.setProviderAssetId(videoAssetId);
+            upsertLessonVideo(lesson.getId(), request);
+            return;
+        }
+
+        lessonMaterialRepository.findFirstByLessonIdAndTypeOrderByPositionAsc(lesson.getId(), LessonMaterialType.VIDEO)
+                .filter(material -> material.getProvider() == LessonMaterialProvider.CLOUDFLARE_STREAM)
+                .ifPresent(lessonMaterialRepository::delete);
     }
 
     public LessonMaterialResponse createLessonMaterial(UUID lessonId, CreateLessonMaterialRequest request) {
         Lesson lesson = findLessonById(lessonId);
         LessonMaterialProvider provider = resolveProvider(request.getProvider());
-        LessonMaterialStatus status = resolveStatus(request.getStatus());
         validateStorageFields(provider, request.getUrl(), request.getProviderAssetId());
 
         LessonMaterial material = LessonMaterial.builder()
                 .lesson(lesson)
                 .title(request.getTitle())
                 .type(request.getType())
-                .url(request.getUrl())
-                .provider(provider)
-                .providerAssetId(request.getProviderAssetId())
-                .durationSeconds(request.getDurationSeconds())
-                .thumbnailUrl(request.getThumbnailUrl())
-                .status(status)
                 .position(request.getPosition())
                 .build();
+        applyStorage(material, provider, request.getUrl(), request.getProviderAssetId(),
+                request.getDurationSeconds(), request.getThumbnailUrl(), resolveStatus(request.getStatus()));
 
         return toResponse(lessonMaterialRepository.save(material));
     }
@@ -68,18 +98,13 @@ public class LessonMaterialService {
     public LessonMaterialResponse updateLessonMaterial(UUID materialId, UpdateLessonMaterialRequest request) {
         LessonMaterial material = findMaterialById(materialId);
         LessonMaterialProvider provider = resolveProvider(request.getProvider());
-        LessonMaterialStatus status = resolveStatus(request.getStatus());
         validateStorageFields(provider, request.getUrl(), request.getProviderAssetId());
 
         material.setTitle(request.getTitle());
         material.setType(request.getType());
-        material.setUrl(request.getUrl());
-        material.setProvider(provider);
-        material.setProviderAssetId(request.getProviderAssetId());
-        material.setDurationSeconds(request.getDurationSeconds());
-        material.setThumbnailUrl(request.getThumbnailUrl());
-        material.setStatus(status);
         material.setPosition(request.getPosition());
+        applyStorage(material, provider, request.getUrl(), request.getProviderAssetId(),
+                request.getDurationSeconds(), request.getThumbnailUrl(), resolveStatus(request.getStatus()));
 
         return toResponse(lessonMaterialRepository.save(material));
     }
@@ -87,7 +112,6 @@ public class LessonMaterialService {
     public LessonMaterialResponse upsertLessonVideo(UUID lessonId, SetLessonVideoRequest request) {
         Lesson lesson = findLessonById(lessonId);
         LessonMaterialProvider provider = resolveProvider(request.getProvider());
-        LessonMaterialStatus status = resolveStatus(request.getStatus());
         validateStorageFields(provider, request.getUrl(), request.getProviderAssetId());
 
         LessonMaterial material = lessonMaterialRepository
@@ -101,17 +125,13 @@ public class LessonMaterialService {
 
         material.setTitle("Wideo lekcji");
         material.setType(LessonMaterialType.VIDEO);
-        material.setUrl(request.getUrl());
-        material.setProvider(provider);
-        material.setProviderAssetId(request.getProviderAssetId());
-        material.setDurationSeconds(request.getDurationSeconds());
-        material.setThumbnailUrl(request.getThumbnailUrl());
-        material.setStatus(status);
         material.setPosition(0);
+        applyStorage(material, provider, request.getUrl(), request.getProviderAssetId(),
+                request.getDurationSeconds(), request.getThumbnailUrl(), resolveStatus(request.getStatus()));
 
-        lesson.setVideoUrl(request.getUrl());
-        if (request.getDurationSeconds() != null) {
-            lesson.setDurationMinutes((int) Math.ceil(request.getDurationSeconds() / 60.0));
+        lesson.setVideoUrl(material.getUrl());
+        if (material.getDurationSeconds() != null) {
+            lesson.setDurationMinutes((int) Math.ceil(material.getDurationSeconds() / 60.0));
         }
         lessonRepository.save(lesson);
 
@@ -172,7 +192,74 @@ public class LessonMaterialService {
                 .orElseThrow(() -> new ResourceNotFoundException("Lesson material not found"));
     }
 
-    private LessonMaterialResponse toResponse(LessonMaterial material) {
+    /**
+     * Zapisuje, skąd pochodzi materiał. Dla Cloudflare: ID jest wyciągane z wklejonego tekstu,
+     * film jest sprawdzany w Cloudflare (gdy jest token API) i dostaje wymóg podpisanych linków,
+     * a pole url zostaje puste, bo adres odtwarzacza generujemy przy każdym otwarciu lekcji.
+     */
+    private void applyStorage(
+            LessonMaterial material,
+            LessonMaterialProvider provider,
+            String url,
+            String providerAssetId,
+            Integer durationSeconds,
+            String thumbnailUrl,
+            LessonMaterialStatus status
+    ) {
+        material.setProvider(provider);
+
+        if (provider == LessonMaterialProvider.CLOUDFLARE_STREAM) {
+            String videoId = cloudflareStreamService.normalizeVideoId(providerAssetId);
+            CloudflareVideoInfo info = cloudflareStreamService.prepareVideo(videoId).orElse(null);
+            material.setProviderAssetId(videoId);
+            material.setUrl(null);
+            material.setThumbnailUrl(null);
+            material.setStatus(info != null ? info.status() : LessonMaterialStatus.READY);
+            material.setDurationSeconds(info != null && info.durationSeconds() != null
+                    ? info.durationSeconds()
+                    : durationSeconds);
+            return;
+        }
+
+        material.setUrl(url);
+        material.setProviderAssetId(StringUtils.hasText(providerAssetId) ? providerAssetId : null);
+        material.setDurationSeconds(durationSeconds);
+        material.setThumbnailUrl(thumbnailUrl);
+        material.setStatus(status);
+    }
+
+    /** Film świeżo wgrany do Cloudflare przetwarza się kilka minut: dopytujemy o stan, dopóki nie jest gotowy. */
+    private LessonMaterial refreshCloudflareStatusIfPending(LessonMaterial material) {
+        if (material.getProvider() != LessonMaterialProvider.CLOUDFLARE_STREAM
+                || material.getStatus() == LessonMaterialStatus.READY
+                || !cloudflareStreamService.isApiConfigured()) {
+            return material;
+        }
+
+        try {
+            cloudflareStreamService.fetchVideoInfo(material.getProviderAssetId()).ifPresent(info -> {
+                material.setStatus(info.status());
+                if (info.durationSeconds() != null) {
+                    material.setDurationSeconds(info.durationSeconds());
+                }
+                lessonMaterialRepository.save(material);
+            });
+        } catch (RuntimeException exception) {
+            // Lekcja ma się otworzyć nawet przy chwilowym problemie z Cloudflare; zostaje poprzedni stan.
+        }
+        return material;
+    }
+
+    private LessonMaterialResponse toPlayableResponse(LessonMaterial material) {
+        LessonMaterialResponse response = toResponse(material);
+        if (material.getProvider() == LessonMaterialProvider.CLOUDFLARE_STREAM
+                && material.getStatus() == LessonMaterialStatus.READY) {
+            response.setUrl(cloudflareStreamService.signedPlayerUrl(material.getProviderAssetId()).orElse(null));
+        }
+        return response;
+    }
+
+    public LessonMaterialResponse toResponse(LessonMaterial material) {
         return new LessonMaterialResponse(
                 material.getId(),
                 material.getLesson().getId(),
@@ -206,7 +293,7 @@ public class LessonMaterialService {
         }
 
         if (provider == LessonMaterialProvider.CLOUDFLARE_STREAM && !StringUtils.hasText(providerAssetId)) {
-            throw new InvalidLessonMaterialException("Provider asset id is required for CLOUDFLARE_STREAM materials");
+            throw new InvalidLessonMaterialException("Podaj ID wideo z Cloudflare Stream.");
         }
     }
 }

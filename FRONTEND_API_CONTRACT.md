@@ -387,6 +387,18 @@ Use /api/admin/lessons/{lessonId}/materials for additional materials only.
 Treat lesson.videoUrl and lesson.pdfUrl as backward compatibility fields.
 ```
 
+### Cloudflare Stream Video
+
+When `primaryVideo.provider` is `CLOUDFLARE_STREAM`, `primaryVideo.url` is a signed, short-lived
+player URL (`https://customer-<CODE>.cloudflarestream.com/<TOKEN>/iframe`) generated only after the
+access check. Render it in an `<iframe>`, never cache or share it. `url` is `null` when the video is
+still processing or Cloudflare is not configured on the backend.
+
+Admin lesson create/update (`POST /api/admin/chapters/{chapterId}/lessons`, `PUT /api/admin/lessons/{lessonId}`)
+accept optional `videoProvider` (`EXTERNAL_URL` | `CLOUDFLARE_STREAM`) and `videoAssetId`
+(Cloudflare video ID or any Cloudflare link containing it). Lesson responses include
+`videoProvider`, `videoAssetId` and `videoStatus`. Setup: `docs/CLOUDFLARE_STREAM.md`.
+
 ### Lesson Materials Only
 
 ```http
