@@ -33,7 +33,7 @@ final class DevSampleQuizzes {
                         numeric("Oblicz $\\sqrt[3]{27} \\cdot 9^{\\frac{1}{2}}$.",
                                 "$\\sqrt[3]{27} = 3$ oraz $9^{\\frac{1}{2}} = \\sqrt{9} = 3$, więc wynik to $3 \\cdot 3 = 9$.",
                                 1, "9", null),
-                        multiple("Które równości są prawdziwe dla każdej liczby $a > 0$? Zaznacz wszystkie poprawne.",
+                        multiple("Które równości są prawdziwe dla każdej liczby $a > 0$?",
                                 "$a^2 \\cdot a^3 = a^{2+3} = a^5$, $\\dfrac{a^6}{a^2} = a^{6-2} = a^4$ oraz $\\sqrt{a^6} = a^{\\frac{6}{2}} = a^3$. "
                                         + "Natomiast $(a^2)^3 = a^{2 \\cdot 3} = a^6$, a nie $a^5$.",
                                 2, "+$a^2 \\cdot a^3 = a^5$", "$(a^2)^3 = a^5$", "+$\\dfrac{a^6}{a^2} = a^4$", "+$\\sqrt{a^6} = a^3$"),
