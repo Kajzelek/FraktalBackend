@@ -19,6 +19,7 @@ import org.example.fraktalbackend.repository.ChapterRepository;
 import org.example.fraktalbackend.repository.LessonMaterialRepository;
 import org.example.fraktalbackend.repository.LessonProgressRepository;
 import org.example.fraktalbackend.repository.LessonRepository;
+import org.example.fraktalbackend.repository.QuizRepository;
 import org.example.fraktalbackend.repository.UserRepository;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -36,6 +37,7 @@ public class LessonService {
     private final UserRepository userRepository;
     private final EnrollmentService enrollmentService;
     private final LessonMaterialService lessonMaterialService;
+    private final QuizRepository quizRepository;
 
     public LessonResponse createLesson(UUID chapterId, CreateLessonRequest request) {
         Chapter chapter = findChapterById(chapterId);
@@ -132,7 +134,8 @@ public class LessonService {
                 completed ? progress.getCompletedAt() : null,
                 findPrimaryMaterial(materials, LessonMaterialType.VIDEO),
                 findPrimaryMaterial(materials, LessonMaterialType.PDF),
-                materials
+                materials,
+                quizRepository.existsByLessonIdAndQuestionsIsNotEmpty(lesson.getId())
         );
     }
 

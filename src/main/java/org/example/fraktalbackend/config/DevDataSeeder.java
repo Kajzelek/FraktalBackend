@@ -16,7 +16,9 @@ import org.example.fraktalbackend.repository.CourseRepository;
 import org.example.fraktalbackend.repository.EnrollmentRepository;
 import org.example.fraktalbackend.repository.LessonMaterialRepository;
 import org.example.fraktalbackend.repository.LessonRepository;
+import org.example.fraktalbackend.repository.QuizRepository;
 import org.example.fraktalbackend.repository.UserRepository;
+import org.example.fraktalbackend.service.QuizService;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Profile;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -41,6 +43,8 @@ public class DevDataSeeder implements CommandLineRunner {
     private final LessonMaterialRepository lessonMaterialRepository;
     private final EnrollmentRepository enrollmentRepository;
     private final PasswordEncoder passwordEncoder;
+    private final QuizRepository quizRepository;
+    private final QuizService quizService;
 
     @Override
     public void run(String... args) {
@@ -85,6 +89,24 @@ public class DevDataSeeder implements CommandLineRunner {
             if (BASIC_COURSE_TITLE.equals(seed.title())) {
                 grantAccessIfMissing(student, course);
             }
+        }
+
+        createSampleQuizzesIfMissing();
+    }
+
+    /**
+     * Quizy z {@link DevSampleQuizzes}. Dodajemy je też do kursów utworzonych wcześniej, ale tylko do lekcji,
+     * które jeszcze nie mają quizu, więc quizy zmienione w panelu admina zostają nietknięte.
+     */
+    private void createSampleQuizzesIfMissing() {
+        for (DevSampleQuizzes.QuizSeed seed : DevSampleQuizzes.all()) {
+            courseRepository.findByTitle(seed.courseTitle())
+                    .flatMap(course -> lessonRepository.findByChapterCourseIdOrderByChapterPositionAscPositionAsc(course.getId())
+                            .stream()
+                            .filter(lesson -> seed.lessonTitle().equals(lesson.getTitle()))
+                            .findFirst())
+                    .filter(lesson -> quizRepository.findByLessonId(lesson.getId()).isEmpty())
+                    .ifPresent(lesson -> quizService.saveLessonQuiz(lesson.getId(), seed.quiz()));
         }
     }
 
