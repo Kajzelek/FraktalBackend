@@ -459,6 +459,76 @@ Response:
 }
 ```
 
+## 5a. Lesson Quizzes
+
+Each lesson can have one quiz (exercises with answers). Access is the same as for the lesson itself:
+free lesson = free quiz, paid lesson = only for users with access to the course (403 otherwise),
+unpublished course = 404 for non-admins. `LessonPlayerResponse.hasQuiz` says whether to show the quiz.
+Prompts, options and explanations may contain LaTeX (`$...$`, `$$...$$`), render them with `MathText`.
+
+Question types: `SINGLE_CHOICE`, `MULTIPLE_CHOICE` (all-or-nothing), `NUMERIC` (student types a number:
+`2,5`, `-3`, `3/4`, `\frac{3}{4}`; compared by value with optional tolerance), `SHORT_TEXT`
+(compared with accepted answers, ignoring case, spaces and `$`).
+
+```http
+GET /api/lessons/{lessonId}/quiz        (404 when the lesson has no quiz)
+POST /api/quizzes/{quizId}/attempts     (201, graded on the server)
+```
+
+The quiz never contains correct answers. `lastAttempt` (the student's latest attempt, with correct answers
+and explanations) is `null` until the student submits once.
+
+```json
+{
+  "id": "uuid", "lessonId": "uuid", "title": null, "maxScore": 5, "attemptsCount": 1, "bestScore": 4,
+  "questions": [
+    { "id": "uuid", "position": 0, "type": "SINGLE_CHOICE", "prompt": "Liczba $\\log_2 8$ jest równa", "points": 1,
+      "options": [ { "id": "uuid", "content": "$3$" } ] },
+    { "id": "uuid", "position": 1, "type": "NUMERIC", "prompt": "...", "points": 2, "options": [] }
+  ],
+  "lastAttempt": { "id": "uuid", "score": 4, "maxScore": 5, "submittedAt": "...", "questions": [ "...as below" ] }
+}
+```
+
+Submit request and response:
+
+```json
+{ "answers": [
+  { "questionId": "uuid", "optionIds": ["uuid"] },
+  { "questionId": "uuid", "value": "3/4" }
+] }
+```
+
+```json
+{ "id": "uuid", "score": 3, "maxScore": 5, "submittedAt": "...",
+  "questions": [
+    { "questionId": "uuid", "correct": false, "pointsAwarded": 0, "points": 2,
+      "selectedOptionIds": ["uuid"], "value": null, "correctOptionIds": ["uuid", "uuid"],
+      "correctAnswers": [], "explanation": "Rozwiązanie z $\\LaTeX$" }
+  ] }
+```
+
+Admin (whole quiz saved at once; send `id` of existing questions/options to keep them, omit it for new ones,
+questions missing from the request are deleted):
+
+```http
+GET /api/admin/lessons/{lessonId}/quiz      (404 when there is no quiz)
+PUT /api/admin/lessons/{lessonId}/quiz
+DELETE /api/admin/lessons/{lessonId}/quiz
+```
+
+```json
+{ "title": null, "questions": [
+  { "id": null, "type": "SINGLE_CHOICE", "prompt": "...", "explanation": "...", "points": 1,
+    "options": [ { "id": null, "content": "$3$", "correct": true }, { "content": "$4$", "correct": false } ] },
+  { "type": "MULTIPLE_CHOICE", "prompt": "...", "points": 2, "options": [ "...at least one correct" ] },
+  { "type": "NUMERIC", "prompt": "...", "numericAnswer": "0,35", "numericTolerance": 0.01 },
+  { "type": "SHORT_TEXT", "prompt": "...", "acceptedAnswers": ["sqrt(3)+1", "1+sqrt(3)"] }
+] }
+```
+
+Validation errors return 400 with `{ "message": "Zadanie 2: zaznacz dokładnie jedną poprawną odpowiedź" }`.
+
 ## 6. Checkout And Mock Payments
 
 ### Start Checkout

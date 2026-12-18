@@ -27,4 +27,6 @@ public class LessonPlayerResponse {
     private LessonMaterialResponse primaryVideo;
     private LessonMaterialResponse primaryPdf;
     private List<LessonMaterialResponse> materials;
+    /** Lekcja ma quiz z zadaniami (GET /api/lessons/{lessonId}/quiz). */
+    private boolean hasQuiz;
 }
