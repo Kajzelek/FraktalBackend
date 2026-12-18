@@ -9,7 +9,6 @@ import org.example.fraktalbackend.model.LessonMaterial;
 import org.example.fraktalbackend.model.LessonMaterialProvider;
 import org.example.fraktalbackend.model.LessonMaterialStatus;
 import org.example.fraktalbackend.model.LessonMaterialType;
-import org.example.fraktalbackend.model.Role;
 import org.example.fraktalbackend.model.User;
 import org.example.fraktalbackend.repository.ChapterRepository;
 import org.example.fraktalbackend.repository.CourseRepository;
@@ -30,10 +29,6 @@ import java.time.LocalDateTime;
 @Profile("dev")
 @RequiredArgsConstructor
 public class DevDataSeeder implements CommandLineRunner {
-    private static final String ADMIN_EMAIL = "admin@fraktal.pl";
-    private static final String STUDENT_EMAIL = "student@fraktal.pl";
-    private static final String STUDENT_EMAIL2 = "student@fraktal2.pl";
-    private static final String STUDENT_EMAIL3 = "student@fraktal3.pl";
     private static final String BASIC_COURSE_TITLE = "Matura podstawowa";
 
     private final UserRepository userRepository;
@@ -48,40 +43,11 @@ public class DevDataSeeder implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
-        User admin = createUserIfMissing(
-                ADMIN_EMAIL,
-                "Admin123!",
-                "Admin",
-                "Fraktal",
-                "admin",
-                Role.ROLE_ADMIN
-        );
-        User student = createUserIfMissing(
-                STUDENT_EMAIL,
-                "Student123!",
-                "Student",
-                "Testowy",
-                "student",
-                Role.ROLE_STUDENT
-        );
-
-        User student2 = createUserIfMissing(
-                STUDENT_EMAIL2,
-                "Student123!",
-                "Student2",
-                "Testowy2",
-                "student2",
-                Role.ROLE_STUDENT
-        );
-
-        User student3 = createUserIfMissing(
-                STUDENT_EMAIL3,
-                "Student123!",
-                "Student3",
-                "Testowy3",
-                "student3",
-                Role.ROLE_STUDENT
-        );
+        User admin = createUserIfMissing(DevAccounts.ADMIN);
+        User student = createUserIfMissing(DevAccounts.STUDENT);
+        for (DevAccounts.DevAccount account : DevAccounts.all()) {
+            createUserIfMissing(account);
+        }
 
         for (DevSampleCourses.CourseSeed seed : DevSampleCourses.all()) {
             Course course = createCourseIfMissing(seed, admin);
@@ -110,23 +76,16 @@ public class DevDataSeeder implements CommandLineRunner {
         }
     }
 
-    private User createUserIfMissing(
-            String email,
-            String rawPassword,
-            String firstName,
-            String lastName,
-            String nickname,
-            Role role
-    ) {
-        return userRepository.findByEmail(email)
+    private User createUserIfMissing(DevAccounts.DevAccount account) {
+        return userRepository.findByEmail(account.email())
                 .orElseGet(() -> userRepository.save(User.builder()
-                        .firstName(firstName)
-                        .lastName(lastName)
-                        .nickname(nickname)
-                        .username(email)
-                        .email(email)
-                        .password(passwordEncoder.encode(rawPassword))
-                        .role(role)
+                        .firstName(account.firstName())
+                        .lastName(account.lastName())
+                        .nickname(account.nickname())
+                        .username(account.email())
+                        .email(account.email())
+                        .password(passwordEncoder.encode(account.password()))
+                        .role(account.role())
                         .createdAt(LocalDateTime.now())
                         .build()));
     }
